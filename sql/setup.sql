@@ -1,0 +1,1 @@
+-- Section 1 setup script: tables, PK/FK constraints, ontology triples, closure view.

@@ -165,11 +165,11 @@ The project is managed with [uv](https://docs.astral.sh/uv/). Dependencies are d
 uv sync
 ```
 
-This creates `.venv` with Python 3.12 and installs `fastapi`, `uvicorn`, `databricks-sql-connector` and `python-dotenv`. To add another package later, run `uv add <package>`.
+This creates `.venv` with Python 3.12 and installs `fastapi`, `uvicorn`, `databricks-sql-connector`, `pydantic`, `pydantic-settings` and `python-dotenv`. To add another package later, run `uv add <package>`.
 
 ### Configuration
 
-Create a `.env` file in the project root. **Never commit it.** Add `.env` to `.gitignore`.
+Copy `.env.example` to `.env` in the project root (`cp .env.example .env`) and fill in the values. **Never commit `.env`.** It is already in `.gitignore`.
 
 ```env
 DATABRICKS_SERVER_HOSTNAME=<your-workspace>.cloud.databricks.com
@@ -180,6 +180,9 @@ DATABRICKS_TOKEN=<personal-access-token>
 - **Hostname:** your workspace URL without `https://`.
 - **HTTP path:** SQL Warehouses → your warehouse → **Connection details**.
 - **Token:** your user settings → **Developer** → **Access tokens**.
+- **Optional:** `DATABRICKS_CATALOG` (default `workspace`) and `DATABRICKS_SCHEMA_NAME` (default `ontology_poc`).
+
+`app/config.py` loads these into a Pydantic `Settings` object (`get_settings()`). It fails at startup with a clear error if a required value is missing, and it accepts a hostname pasted with `https://`.
 
 The token stays on the server. The front end never sees it.
 
@@ -263,6 +266,7 @@ Open `http://localhost:8000` once the server is running.
 .
 ├── README.md
 ├── .env                  # not committed
+├── .env.example          # copy to .env and fill in
 ├── .gitignore
 ├── pyproject.toml        # uv project and dependencies
 ├── uv.lock               # pinned versions, committed
@@ -270,7 +274,10 @@ Open `http://localhost:8000` once the server is running.
 ├── sql/
 │   └── setup.sql         # generated in Section 1
 ├── app/
+│   ├── __init__.py
+│   ├── config.py         # Pydantic settings from .env
 │   ├── main.py           # FastAPI app and endpoints
+│   ├── models.py         # Pydantic response models
 │   ├── db.py             # Databricks connection
 │   └── queries.py        # Queries A, B and C
 └── static/

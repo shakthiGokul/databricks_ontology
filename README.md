@@ -159,9 +159,13 @@ A view is used instead of a table so the closure is always current. A new triple
 
 ### Requirements
 
+The project is managed with [uv](https://docs.astral.sh/uv/). Dependencies are declared in `pyproject.toml` and pinned in `uv.lock`, and the Python version (3.12) is pinned in `.python-version`.
+
 ```bash
-pip install fastapi uvicorn databricks-sql-connector python-dotenv
+uv sync
 ```
+
+This creates `.venv` with Python 3.12 and installs `fastapi`, `uvicorn`, `databricks-sql-connector` and `python-dotenv`. To add another package later, run `uv add <package>`.
 
 ### Configuration
 
@@ -233,7 +237,7 @@ ORDER BY revenue DESC;
 ### Run
 
 ```bash
-uvicorn app.main:app --reload --port 8000
+uv run uvicorn app.main:app --reload --port 8000
 ```
 
 ---
@@ -260,7 +264,9 @@ Open `http://localhost:8000` once the server is running.
 ├── README.md
 ├── .env                  # not committed
 ├── .gitignore
-├── requirements.txt
+├── pyproject.toml        # uv project and dependencies
+├── uv.lock               # pinned versions, committed
+├── .python-version       # 3.12
 ├── sql/
 │   └── setup.sql         # generated in Section 1
 ├── app/

@@ -276,7 +276,12 @@ Open `http://localhost:8000` once the server is running.
 ├── app/
 │   ├── __init__.py
 │   ├── config.py         # Pydantic settings from .env
-│   ├── main.py           # FastAPI app and endpoints
+│   ├── main.py           # FastAPI app: adds the API router, serves static/
+│   ├── api/              # one router per endpoint, all under /api
+│   │   ├── __init__.py   # combines the routers into api_router
+│   │   ├── compare.py    # GET /api/compare
+│   │   ├── gap.py        # GET /api/gap
+│   │   └── ontology.py   # GET /api/ontology
 │   ├── models.py         # Pydantic response models
 │   ├── db.py             # Databricks connection
 │   └── queries.py        # Queries A, B and C

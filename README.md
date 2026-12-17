@@ -1,11 +1,11 @@
-# Ontology vs Foreign Keys: Revenue POC on Databricks
+# Databricks SDK
 
 **Status: POC complete ✅**
 
 This proof of concept defines revenue once, as a Unity Catalog **metric view**
-(`workspace.ontology_poc.revenue_metrics`), and reads it from Python. A small FastAPI server queries
-the metric view on a Databricks SQL warehouse and returns revenue by customer segment and product
-category as JSON.
+(`workspace.ontology_poc.revenue_metrics`), and reads it from Python with the **Databricks SDK**. A
+small FastAPI server uses the SDK to query the metric view on a Databricks SQL warehouse and returns
+revenue by customer segment and product category as JSON.
 
 The numbers also show why the project needs an **ontology layer**. Product categories are stored at
 different levels of a hierarchy and sometimes under old names. A report that relies on foreign keys
@@ -20,7 +20,7 @@ revenue. The real figure is **₹21,876,100**.
 |---|---|
 | Tables with PK/FK constraints, ontology triples and the closure view in `workspace.ontology_poc` | ✅ Built in Databricks |
 | Metric view `revenue_metrics`: 10 dimensions, 13 measures, YAML spec v1.1 | ✅ Created in Unity Catalog |
-| Python connection to the SQL warehouse (`databricks-sql-connector`) | ✅ Working |
+| Python connection to the SQL warehouse through the Databricks SDK (`databricks-sql-connector`) | ✅ Working |
 | `GET /revenue` endpoint that reads the metric view and returns JSON | ✅ Working, 39 rows returned |
 | Revenue results checked against the source tables | ✅ Totals match |
 
@@ -35,16 +35,20 @@ flowchart LR
         MV --- WH[Serverless SQL warehouse]
     end
     subgraph PY["Local Python app (FastAPI)"]
-        API["GET /revenue"]
+        SDK["Databricks SDK<br/>(databricks-sdk · databricks-sql-connector)"] --> API["GET /revenue"]
     end
-    WH -- "databricks-sql-connector" --> API
+    WH -- "SQL over HTTPS<br/>(token auth)" --> SDK
     API -- JSON --> C[Browser / curl]
 ```
 
-1. The metric view holds the revenue logic: the joins, `quantity × unit_price`, and every measure.
-   It stores no data, so each query recalculates from the live tables.
-2. The Python app sends one SQL query that asks the view for measures by dimension.
-3. The warehouse evaluates the measures and returns the rows, which the app returns as JSON.
+1. **Databricks.** The `revenue_metrics` metric view holds the revenue logic: the joins,
+   `quantity × unit_price`, and every measure. It stores no data, so each query recalculates from
+   the live tables on the serverless SQL warehouse.
+2. **Databricks SDK.** The Python app connects to the SQL warehouse with the Databricks SDK
+   (`databricks-sql-connector`), using the hostname, HTTP path and token from `.env`. It sends one
+   SQL query that asks the metric view for measures by dimension.
+3. **FastAPI.** The warehouse evaluates the measures and sends the rows back through the SDK. The
+   `GET /revenue` endpoint returns them as JSON to the browser or curl.
 
 Because the logic lives in the view, the SQL editor, dashboards, Genie and this app all get the same
 numbers.
@@ -387,8 +391,8 @@ GROUP BY customer_segment, product_category
 ORDER BY customer_segment, total_revenue DESC;
 ```
 
-[`app/db.py`](app/db.py) opens a connection to the SQL warehouse and returns each row as a
-dictionary. [`app/main.py`](app/main.py) exposes it as an endpoint:
+[`app/db.py`](app/db.py) uses the Databricks SDK (`databricks-sql-connector`) to open a connection
+to the SQL warehouse and returns each row as a dictionary. [`app/main.py`](app/main.py) exposes it as an endpoint:
 
 ```python
 @app.get('/revenue')
@@ -523,7 +527,7 @@ Requirements: Python 3.12 and [uv](https://docs.astral.sh/uv/), a Databricks SQL
 personal access token.
 
 ```bash
-uv sync                                            # install dependencies into .venv
+uv sync                                            # install dependencies, incl. the Databricks SDK
 cp .env.example .env                               # then fill in the values below
 uv run uvicorn app.main:app --reload --port 8000   # start the API
 curl http://localhost:8000/revenue                 # revenue by segment × category
@@ -552,7 +556,7 @@ first request can take a little longer while the serverless warehouse starts.
 .
 ├── app/
 │   ├── config.py     # settings loaded from .env
-│   ├── db.py         # Databricks SQL connection and fetch_records()
+│   ├── db.py         # Databricks SDK connection and fetch_records()
 │   ├── queries.py    # SQL for the metric view
 │   ├── main.py       # FastAPI app with GET /revenue
 │   └── models.py     # response models (to do)
@@ -562,15 +566,3 @@ first request can take a little longer while the serverless warehouse starts.
 ├── pyproject.toml
 └── uv.lock
 ```
-
----
-
-## Next steps
-
-- Add `GET /api/compare` to return foreign-key vs ontology revenue for each segment, computed on the
-  server with a join to `ontology_closure`.
-- Add `GET /api/gap` to list each category, its path to Electronics, and the revenue the
-  foreign-key query missed.
-- Add response models in `app/models.py` so revenue is returned as a number.
-- Build the front end in `static/index.html` to show both answers side by side.
-- Commit the metric view YAML and the table setup SQL to the repo so they are version controlled.

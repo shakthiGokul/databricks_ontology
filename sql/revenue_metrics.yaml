@@ -1,0 +1,254 @@
+version: 1.1
+
+source: |-
+  SELECT
+    oi.order_item_id,
+    oi.order_id,
+    oi.product_id,
+    oi.quantity,
+    oi.unit_price,
+    o.customer_id,
+    o.order_date
+  FROM workspace.ontology_poc.order_items AS oi
+  INNER JOIN workspace.ontology_poc.orders AS o
+    ON oi.order_id = o.order_id
+
+joins:
+  - name: customer
+    source: workspace.ontology_poc.customers
+    "on": source.customer_id = customer.customer_id
+  - name: product
+    source: workspace.ontology_poc.products
+    "on": source.product_id = product.product_id
+
+comment: Revenue metrics for the ontology POC. Grain is one order line; revenue =
+  quantity x unit_price.
+
+dimensions:
+  - name: order_date
+    expr: order_date
+    comment: Date the order was placed.
+    display_name: Order Date
+    format:
+      type: date
+      date_format: year_month_day
+      leading_zeros: true
+
+  - name: order_month
+    expr: "TRUNC(order_date, 'MONTH')"
+    comment: First day of the month the order was placed.
+    display_name: Order Month
+    synonyms:
+      - month
+
+  - name: order_quarter
+    expr: "CONCAT(CAST(YEAR(order_date) AS STRING), '-Q', CAST(QUARTER(order_date)\
+      \ AS STRING))"
+    display_name: Order Quarter
+    synonyms:
+      - quarter
+
+  - name: order_year
+    expr: YEAR(order_date)
+    display_name: Order Year
+    synonyms:
+      - year
+
+  - name: order_day_of_week
+    expr: "DATE_FORMAT(order_date, 'EEEE')"
+    display_name: Order Day of Week
+
+  - name: customer_name
+    expr: customer.customer_name
+    display_name: Customer
+    synonyms:
+      - client
+      - buyer
+
+  - name: customer_segment
+    expr: customer.segment
+    display_name: Customer Segment
+    synonyms:
+      - segment
+
+  - name: customer_city
+    expr: customer.city
+    display_name: Customer City
+    synonyms:
+      - city
+      - location
+
+  - name: product_name
+    expr: product.product_name
+    display_name: Product
+    synonyms:
+      - item
+      - sku
+
+  - name: product_category
+    expr: product.category
+    display_name: Product Category
+    synonyms:
+      - category
+
+measures:
+  - name: total_revenue
+    expr: SUM(quantity * unit_price)
+    comment: "Net revenue: sum of quantity x unit_price over order lines."
+    display_name: Total Revenue
+    format:
+      type: currency
+      currency_code: INR
+      decimal_places:
+        type: exact
+        places: 2
+    synonyms:
+      - revenue
+      - sales
+      - net sales
+      - turnover
+
+  - name: list_price_revenue
+    expr: SUM(quantity * product.list_price)
+    comment: What the same units would have earned at the product list price.
+    display_name: Revenue at List Price
+    format:
+      type: currency
+      currency_code: INR
+      decimal_places:
+        type: exact
+        places: 2
+    synonyms:
+      - gross revenue
+      - list revenue
+
+  - name: discount_amount
+    expr: MEASURE(list_price_revenue) - MEASURE(total_revenue)
+    comment: List-price revenue minus net revenue.
+    display_name: Discount Amount
+    format:
+      type: currency
+      currency_code: INR
+      decimal_places:
+        type: exact
+        places: 2
+    synonyms:
+      - discount
+      - price reduction
+
+  - name: discount_rate
+    expr: "(MEASURE(list_price_revenue) - MEASURE(total_revenue)) / NULLIF(MEASURE(list_price_revenue),\
+      \ 0)"
+    comment: Discount amount as a share of list-price revenue.
+    display_name: Discount Rate
+    format:
+      type: percentage
+      decimal_places:
+        type: max
+        places: 1
+    synonyms:
+      - discount %
+
+  - name: units_sold
+    expr: SUM(quantity)
+    display_name: Units Sold
+    format:
+      type: number
+      decimal_places:
+        type: max
+        places: 2
+    synonyms:
+      - quantity
+      - volume
+
+  - name: order_count
+    expr: COUNT(DISTINCT order_id)
+    display_name: Orders
+    format:
+      type: number
+      decimal_places:
+        type: max
+        places: 2
+    synonyms:
+      - number of orders
+      - order volume
+
+  - name: order_line_count
+    expr: COUNT(order_item_id)
+    display_name: Order Lines
+    format:
+      type: number
+      decimal_places:
+        type: max
+        places: 2
+
+  - name: customer_count
+    expr: COUNT(DISTINCT source.customer_id)
+    display_name: Active Customers
+    format:
+      type: number
+      decimal_places:
+        type: max
+        places: 2
+    synonyms:
+      - buyers
+      - unique customers
+
+  - name: product_count
+    expr: COUNT(DISTINCT source.product_id)
+    display_name: Products Sold
+    format:
+      type: number
+      decimal_places:
+        type: max
+        places: 2
+
+  - name: avg_order_value
+    expr: "MEASURE(total_revenue) / NULLIF(MEASURE(order_count), 0)"
+    display_name: Average Order Value
+    format:
+      type: currency
+      currency_code: INR
+      decimal_places:
+        type: exact
+        places: 2
+    synonyms:
+      - AOV
+      - basket value
+
+  - name: avg_selling_price
+    expr: "MEASURE(total_revenue) / NULLIF(MEASURE(units_sold), 0)"
+    display_name: Average Selling Price
+    format:
+      type: currency
+      currency_code: INR
+      decimal_places:
+        type: exact
+        places: 2
+    synonyms:
+      - ASP
+      - average unit price
+
+  - name: revenue_per_customer
+    expr: "MEASURE(total_revenue) / NULLIF(MEASURE(customer_count), 0)"
+    display_name: Revenue per Customer
+    format:
+      type: currency
+      currency_code: INR
+      decimal_places:
+        type: exact
+        places: 2
+    synonyms:
+      - ARPC
+      - average revenue per customer
+
+  - name: avg_units_per_order
+    expr: "MEASURE(units_sold) / NULLIF(MEASURE(order_count), 0)"
+    display_name: Units per Order
+    format:
+      type: number
+      decimal_places:
+        type: max
+        places: 2
+    synonyms:
+      - basket size

@@ -95,7 +95,8 @@ plain words.
 
 ### How the view is defined
 
-The view is created with one statement, with the YAML definition between the `$$` markers.
+The YAML definition is saved in the repo as [`sql/revenue_metrics.yaml`](sql/revenue_metrics.yaml).
+The view is created with one statement, with that YAML between the `$$` markers.
 `CREATE OR REPLACE` makes it safe to run again after changing the definition.
 
 ```sql
@@ -560,7 +561,9 @@ first request can take a little longer while the serverless warehouse starts.
 │   ├── queries.py    # SQL for the metric view
 │   ├── main.py       # FastAPI app with GET /revenue
 │   └── models.py     # response models (to do)
-├── sql/setup.sql     # placeholder for the table setup script
+├── sql/
+│   ├── revenue_metrics.yaml  # metric view definition (YAML)
+│   └── setup.sql             # placeholder for the table setup script
 ├── static/index.html # front end (to do)
 ├── .env.example
 ├── pyproject.toml

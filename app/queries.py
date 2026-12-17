@@ -1,7 +1,7 @@
 from app.config import setting
 
-CATALOG = setting.DATABRICKS_CATALOG or "workspace"
-SCHEMA = setting.DATABRICKS_SCHEMA_NAME or "ontology_poc"
+CATALOG = setting.DATABRICKS_CATALOG
+SCHEMA = setting.DATABRICKS_SCHEMA_NAME 
 
 
 class DataBricksSQL:

@@ -108,8 +108,10 @@ AS $$
 $$;
 ```
 
-<details>
-<summary><b>Full YAML definition</b> (as stored in Unity Catalog)</summary>
+### YAML definition
+
+The full definition, as stored in Unity Catalog and in
+[`sql/revenue_metrics.yaml`](sql/revenue_metrics.yaml):
 
 ```yaml
 version: 1.1
@@ -367,8 +369,6 @@ measures:
     synonyms:
       - basket size
 ```
-
-</details>
 
 To view it in Databricks, open **Catalog → workspace → ontology_poc → revenue_metrics → Details →
 Definition (YAML)**.

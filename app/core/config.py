@@ -10,8 +10,6 @@ APP_ENV = os.getenv("APP_ENV", "dev")
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        # Later files override earlier ones; missing files are skipped.
-        # Real environment variables override both.
         env_file=(BASE_DIR / ".env", BASE_DIR / f".env.{APP_ENV}"),
         env_file_encoding="utf-8",
         extra="ignore",

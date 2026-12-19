@@ -3,9 +3,8 @@
 **Status: POC complete ✅**
 
 This proof of concept defines revenue once, as a Unity Catalog **metric view**
-(`workspace.ontology_poc.revenue_metrics`), and reads it from Python with the **Databricks SDK**. A
-small FastAPI server uses the SDK to query the metric view on a Databricks SQL warehouse and returns
-revenue by customer segment and product category as JSON.
+(`workspace.ontology_poc.revenue_metrics`). A small FastAPI server uses the **Databricks SDK** to
+run SQL on a Databricks SQL warehouse and return the results as JSON.
 
 The numbers also show why the project needs an **ontology layer**. Product categories are stored at
 different levels of a hierarchy and sometimes under old names. A report that relies on foreign keys
@@ -20,8 +19,7 @@ revenue. The real figure is **₹21,876,100**.
 |---|---|
 | Tables with PK/FK constraints, ontology triples and the closure view in `workspace.ontology_poc` | ✅ Built in Databricks |
 | Metric view `revenue_metrics`: 10 dimensions, 13 measures, YAML spec v1.1 | ✅ Created in Unity Catalog |
-| Python connection to the SQL warehouse through the Databricks SDK (`databricks-sql-connector`) | ✅ Working |
-| `GET /revenue` endpoint that reads the metric view and returns JSON | ✅ Working, 39 rows returned |
+| Python connection to the SQL warehouse through the Databricks SDK (`databricks-sdk`) | ✅ Working |
 | Revenue results checked against the source tables | ✅ Totals match |
 
 ---
@@ -35,7 +33,7 @@ flowchart LR
         MV --- WH[Serverless SQL warehouse]
     end
     subgraph PY["Local Python app (FastAPI)"]
-        SDK["Databricks SDK<br/>(databricks-sdk · databricks-sql-connector)"] --> API["GET /revenue"]
+        SDK["Databricks SDK<br/>(databricks-sdk)"] --> API["FastAPI<br/>/api/v1"]
     end
     WH -- "SQL over HTTPS<br/>(token auth)" --> SDK
     API -- JSON --> C[Browser / curl]
@@ -45,13 +43,11 @@ flowchart LR
    `quantity × unit_price`, and every measure. It stores no data, so each query recalculates from
    the live tables on the serverless SQL warehouse.
 2. **Databricks SDK.** The Python app connects to the SQL warehouse with the Databricks SDK
-   (`databricks-sql-connector`), using the hostname, HTTP path and token from `.env`. It sends one
-   SQL query that asks the metric view for measures by dimension.
-3. **FastAPI.** The warehouse evaluates the measures and sends the rows back through the SDK. The
-   `GET /revenue` endpoint returns them as JSON to the browser or curl.
+   (`databricks-sdk`), using the hostname, HTTP path and token from `.env`, and runs SQL through the
+   Statement Execution API.
+3. **FastAPI.** The endpoints under `/api/v1` return the rows as JSON to the browser or curl.
 
-Because the logic lives in the view, the SQL editor, dashboards, Genie and this app all get the same
-numbers.
+Because the logic lives in the view, the SQL editor, dashboards and Genie all get the same numbers.
 
 ---
 
@@ -375,10 +371,10 @@ Definition (YAML)**.
 
 ---
 
-## Reading the metric view from Python
+## Querying the metric view
 
-The query lives in [`app/queries.py`](app/queries.py). It has no joins and no revenue formula,
-because the metric view supplies both:
+This query returns revenue by customer segment and product category. It has no joins and no revenue
+formula, because the metric view supplies both:
 
 ```sql
 SELECT
@@ -392,16 +388,6 @@ GROUP BY customer_segment, product_category
 ORDER BY customer_segment, total_revenue DESC;
 ```
 
-[`app/db.py`](app/db.py) uses the Databricks SDK (`databricks-sql-connector`) to open a connection
-to the SQL warehouse and returns each row as a dictionary. [`app/main.py`](app/main.py) exposes it as an endpoint:
-
-```python
-@app.get("/revenue")
-def get_revenue() -> list[dict]:
-    connectionSQL = DataBricksSQL()
-    return fetch_records(connectionSQL.revenue_metrics_sql)
-```
-
 Rules for querying a metric view:
 
 - Wrap every measure in `MEASURE()` and give it an alias.
@@ -412,32 +398,8 @@ Rules for querying a metric view:
 
 ## Revenue results
 
-Data fetched live from `GET /revenue` on 17 Dec 2026. The endpoint returned **39 rows**
+Results of the query above, run on 17 Dec 2026. It returned **39 rows**
 (3 customer segments × 13 product categories). Amounts are in INR.
-
-### Sample response
-
-```json
-[
-  {
-    "customer_segment": "Consumer",
-    "product_category": "Laptop",
-    "total_revenue": "2643000.00",
-    "units_sold": 30,
-    "order_count": 12
-  },
-  {
-    "customer_segment": "Consumer",
-    "product_category": "Notebook PC",
-    "total_revenue": "1102000.00",
-    "units_sold": 19,
-    "order_count": 7
-  }
-]
-```
-
-`total_revenue` arrives as a string. The warehouse returns it as a `DECIMAL`, and FastAPI writes
-decimals as strings so no precision is lost.
 
 ### Headline numbers
 

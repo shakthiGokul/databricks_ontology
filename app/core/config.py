@@ -24,4 +24,4 @@ class Settings(BaseSettings):
     DATABRICKS_CATALOG: str | None = None
     DATABRICKS_SCHEMA_NAME: str | None = None
 
-setting = Settings()
+settings = Settings()

@@ -1,9 +1,12 @@
 import uvicorn
 
 from fastapi import FastAPI
-from app.core.config import BASE_DIR, setting
+from app.api.v1.routes import api_router
+from app.core.config import BASE_DIR, settings
 
-app = FastAPI(title=setting.APP_NAME)
+app = FastAPI(title=settings.APP_NAME)
+
+app.include_router(api_router, prefix="/api/v1")
 
 
 

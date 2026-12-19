@@ -396,7 +396,7 @@ ORDER BY customer_segment, total_revenue DESC;
 to the SQL warehouse and returns each row as a dictionary. [`app/main.py`](app/main.py) exposes it as an endpoint:
 
 ```python
-@app.get('/revenue')
+@app.get("/revenue")
 def get_revenue() -> list[dict]:
     connectionSQL = DataBricksSQL()
     return fetch_records(connectionSQL.revenue_metrics_sql)
@@ -524,30 +524,125 @@ products.
 
 ## Run it locally
 
-Requirements: Python 3.12 and [uv](https://docs.astral.sh/uv/), a Databricks SQL warehouse, and a
-personal access token.
+The app is managed and run with [uv](https://docs.astral.sh/uv/). uv installs Python, creates the
+virtual environment (`.venv`) and installs the exact versions pinned in `uv.lock`, so there is no
+`pip install` or manual `venv` step.
+
+Requirements: uv, a Databricks SQL warehouse, and a personal access token. Python 3.12 is pinned in
+`.python-version`; uv downloads it if it is not already installed.
+
+### 1. Install uv
 
 ```bash
-uv sync                                            # install dependencies, incl. the Databricks SDK
-cp .env.example .env                               # then fill in the values below
-uv run uvicorn app.main:app --reload --port 8000   # start the API
-curl http://localhost:8000/revenue                 # revenue by segment × category
+brew install uv                                    # macOS
+# or
+curl -LsSf https://astral.sh/uv/install.sh | sh    # macOS / Linux
 ```
 
-`.env` values:
+### 2. Install dependencies and configure
+
+```bash
+uv sync                  # creates .venv and installs app + dev dependencies from uv.lock
+cp .env.example .env     # then fill in the values below
+```
+
+### 3. Start the API
+
+```bash
+uv run uvicorn app.main:app --reload --port 8000   # start the API with auto-reload
+# or
+uv run python -m app.main                          # same thing, through main() in app/main.py
+```
+
+`uv run` runs the command inside the project's virtual environment, so you do not need to activate
+`.venv` first. Then call the API:
+
+```bash
+curl http://localhost:8000/api/v1/datapackages     # rows from the data_packages table
+```
+
+Once the server is running, open <http://localhost:8000/docs> for the interactive API docs. The
+first request can take a little longer while the serverless warehouse starts.
+
+### Environment variables
+
+Settings are read from `.env`, then from `.env.<APP_ENV>` (for example `.env.dev`), which overrides
+it. `APP_ENV` defaults to `dev`.
 
 | Variable | Where to find it |
 |---|---|
+| `APP_ENV` | `dev` by default; picks which `.env.<APP_ENV>` file is loaded |
 | `DATABRICKS_SERVER_HOSTNAME` | Your workspace URL |
 | `DATABRICKS_HTTP_PATH` | SQL Warehouses → your warehouse → **Connection details** |
 | `DATABRICKS_TOKEN` | User settings → **Developer** → **Access tokens** |
 | `DATABRICKS_CATALOG` | `workspace` |
 | `DATABRICKS_SCHEMA_NAME` | `ontology_poc` |
 
-Never commit `.env`. It is already in `.gitignore`.
+Never commit `.env` or `.env.<APP_ENV>` files. Both are already in `.gitignore`.
 
-Once the server is running, open <http://localhost:8000/docs> for the interactive API docs. The
-first request can take a little longer while the serverless warehouse starts.
+### Managing dependencies with uv
+
+```bash
+uv add <package>                     # add a runtime dependency
+uv add --dev <package>               # add a dev-only tool (like ruff or pre-commit)
+uv remove <package>                  # remove a dependency
+uv lock --upgrade-package <package>  # upgrade one package in uv.lock
+uv sync                              # bring .venv in line with uv.lock after pulling changes
+```
+
+Commit `pyproject.toml` and `uv.lock` together. The `uv-lock` pre-commit hook fails the commit if
+they are out of sync.
+
+---
+
+## Development
+
+Formatting, linting and commit message checks run as git hooks through
+[pre-commit](https://pre-commit.com/). Set them up once after cloning:
+
+```bash
+uv sync                       # installs dev tools too (ruff, pre-commit)
+uv run pre-commit install     # installs the pre-commit and commit-msg hooks
+```
+
+What runs on every commit:
+
+| Hook | What it does |
+|---|---|
+| `ruff-check` | Lints Python and auto-fixes what it can (imports, pyupgrade, bugbear, naming) |
+| `ruff-format` | Formats Python code |
+| `trailing-whitespace`, `end-of-file-fixer`, `mixed-line-ending` | File hygiene |
+| `check-yaml`, `check-toml`, `check-merge-conflict` | Syntax and leftover conflict markers |
+| `detect-private-key`, `check-added-large-files` | Stops secrets and large files from being committed |
+| `uv-lock` | Keeps `uv.lock` in sync with `pyproject.toml` |
+| `conventional-pre-commit` | Checks the commit message (`commit-msg` stage) |
+
+Ruff settings live under `[tool.ruff]` in `pyproject.toml`. To run the tools by hand:
+
+```bash
+uv run ruff format .                  # format
+uv run ruff check . --fix             # lint and auto-fix
+uv run pre-commit run --all-files     # run every hook on the whole repo
+```
+
+### Commit messages
+
+Commit messages must follow [Conventional Commits](https://www.conventionalcommits.org/):
+
+```text
+<type>(<optional scope>): <description>
+```
+
+Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`,
+`chore`, `revert`. Examples:
+
+```text
+feat(api): add revenue by segment endpoint
+fix: handle empty result sets from the warehouse
+chore: bump databricks-sdk
+```
+
+A commit with a message like `updated stuff` is rejected by the `commit-msg` hook.
 
 ---
 
@@ -556,16 +651,23 @@ first request can take a little longer while the serverless warehouse starts.
 ```text
 .
 ├── app/
-│   ├── config.py     # settings loaded from .env
-│   ├── db.py         # Databricks SDK connection and fetch_records()
-│   ├── queries.py    # SQL for the metric view
-│   ├── main.py       # FastAPI app with GET /revenue
-│   └── models.py     # response models (to do)
+│   ├── main.py                     # FastAPI app; mounts the v1 API under /api/v1
+│   ├── api/v1/
+│   │   ├── routes.py               # v1 router that includes every endpoint module
+│   │   └── endpoints/
+│   │       └── data_packages.py    # GET /api/v1/datapackages
+│   └── core/
+│       ├── config.py               # settings loaded from .env and .env.<APP_ENV>
+│       ├── databricks.py           # Databricks SDK client and SQL execution helpers
+│       └── models/
+│           └── DataPackage.py      # response model (columns + rows)
 ├── sql/
-│   ├── revenue_metrics.yaml  # metric view definition (YAML)
-│   └── setup.sql             # placeholder for the table setup script
-├── static/index.html # front end (to do)
-├── .env.example
-├── pyproject.toml
-└── uv.lock
+│   ├── revenue_metrics.yaml        # metric view definition (YAML)
+│   └── setup.sql                   # placeholder for the table setup script
+├── static/index.html               # front end (to do)
+├── .env.example                    # template for .env
+├── .pre-commit-config.yaml         # git hooks: ruff, file checks, commit message check
+├── .python-version                 # Python version uv uses (3.12)
+├── pyproject.toml                  # dependencies and ruff settings
+└── uv.lock                         # pinned dependency versions (managed by uv)
 ```

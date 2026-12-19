@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 
 
-class QueryDataPackageModel(BaseModel):
+class ResponseModel(BaseModel):
     columns: list[str]
     rows: list[list[str | None]]

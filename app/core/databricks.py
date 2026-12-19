@@ -4,40 +4,44 @@ from databricks.sdk.service.sql import StatementState
 from app.core.config import settings
 
 
-def get_workspace_client() -> WorkspaceClient:
-    return WorkspaceClient(
-        host=settings.DATABRICKS_SERVER_HOSTNAME, token=settings.DATABRICKS_TOKEN
-    )
+class DataBricksWorkspace:
+    def get_workspace_client(self) -> WorkspaceClient:
+        return WorkspaceClient(
+            host=settings.DATABRICKS_SERVER_HOSTNAME, token=settings.DATABRICKS_TOKEN
+        )
 
+    def execute_sql(self, sql: str, schema_name, catalog_name):
+        workspace = self.get_workspace_client()
+        http_path = settings.DATABRICKS_HTTP_PATH
+        if not http_path:
+            raise ValueError("DATABRICKS_HTTP_PATH is not set")
+        warehouse_id = http_path.split("/")[-1]
+        return workspace.statement_execution.execute_statement(
+            warehouse_id=warehouse_id,
+            catalog=catalog_name,
+            schema=schema_name,
+            statement=sql,
+            wait_timeout="50s",
+        )
 
-def execute_sql(sql: str, schema_name, catalog_name):
-    workspace = get_workspace_client()
-    http_path = settings.DATABRICKS_HTTP_PATH
-    if not http_path:
-        raise ValueError("DATABRICKS_HTTP_PATH is not set")
-    warehouse_id = http_path.split("/")[-1]
-    return workspace.statement_execution.execute_statement(
-        warehouse_id=warehouse_id,
-        catalog=catalog_name,
-        schema=schema_name,
-        statement=sql,
-        wait_timeout="50s",
-    )
+    def get_rows_columns(
+        self,
+        sql: str,
+        schema_name=settings.DATABRICKS_SCHEMA_NAME,
+        catalog_name=settings.DATABRICKS_CATALOG,
+    ):
+        statement_response = self.execute_sql(sql, schema_name, catalog_name)
+        status = statement_response.status.state if statement_response.status is not None else None
 
-
-def get_header_body(
-    sql: str, schema_name=settings.DATABRICKS_SCHEMA_NAME, catalog_name=settings.DATABRICKS_CATALOG
-):
-    statement_response = execute_sql(sql, schema_name, catalog_name)
-    status = statement_response.status.state if statement_response.status is not None else None
-
-    if status != StatementState.SUCCEEDED:
-        raise RuntimeError("unable to connect with databricks")
-    manifest = statement_response.manifest
-    result = statement_response.result
-    columns = (
-        manifest.schema.columns if manifest and manifest.schema and manifest.schema.columns else []
-    )
-    rows = result.data_array if result and result.data_array else []
-    column_names = [col.name for col in columns]
-    return {"columns": column_names, "rows": rows}
+        if status != StatementState.SUCCEEDED:
+            raise RuntimeError("unable to connect with databricks")
+        manifest = statement_response.manifest
+        result = statement_response.result
+        columns = (
+            manifest.schema.columns
+            if manifest and manifest.schema and manifest.schema.columns
+            else []
+        )
+        rows = result.data_array if result and result.data_array else []
+        column_names = [col.name for col in columns]
+        return {"columns": column_names, "rows": rows}

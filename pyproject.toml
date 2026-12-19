@@ -15,9 +15,15 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.18.1",
     "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
 
 [tool.ruff]
 target-version = "py312"

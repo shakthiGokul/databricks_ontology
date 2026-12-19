@@ -1,15 +1,16 @@
-from fastapi import APIRouter
+from typing import Annotated
 
-from app.core.databricks import DataBricksWorkspace
-from app.core.models.DataPackage import ResponseModel
+from fastapi import APIRouter, Depends
+
+from app.api.deps import get_data_package_service
+from app.core.schemas.query_result import QueryResult
+from app.core.services.data_package_service import DataPackageService
 
 router = APIRouter()
 
-FETCH_DATA_PACKAGE_QUERY = """ SELECT * FROM data_packages
-"""
 
-
-@router.get("/datapackages", response_model=ResponseModel)
-def get_data_packages():
-    databricks_workspace = DataBricksWorkspace()
-    return databricks_workspace.get_rows_columns(FETCH_DATA_PACKAGE_QUERY)
+@router.get("/datapackages")
+def get_data_packages(
+    service: Annotated[DataPackageService, Depends(get_data_package_service)],
+) -> QueryResult:
+    return service.list_data_packages()

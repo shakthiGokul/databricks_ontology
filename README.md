@@ -601,7 +601,7 @@ Formatting, linting and commit message checks run as git hooks through
 [pre-commit](https://pre-commit.com/). Set them up once after cloning:
 
 ```bash
-uv sync                       # installs dev tools too (ruff, pre-commit)
+uv sync                       # installs dev tools too (ruff, pre-commit, pytest)
 uv run pre-commit install     # installs the pre-commit and commit-msg hooks
 ```
 
@@ -623,7 +623,11 @@ Ruff settings live under `[tool.ruff]` in `pyproject.toml`. To run the tools by 
 uv run ruff format .                  # format
 uv run ruff check . --fix             # lint and auto-fix
 uv run pre-commit run --all-files     # run every hook on the whole repo
+uv run pytest                         # run the tests (no Databricks connection needed)
 ```
+
+Requests flow one way: **endpoint → service → repository**. Endpoints get their service through
+`Depends()` (see `app/api/deps.py`), so tests swap in fakes with `app.dependency_overrides`.
 
 ### Commit messages
 
@@ -651,16 +655,22 @@ A commit with a message like `updated stuff` is rejected by the `commit-msg` hoo
 ```text
 .
 ├── app/
-│   ├── main.py                     # FastAPI app; mounts the v1 API under /api/v1
-│   ├── api/v1/
-│   │   ├── routes.py               # v1 router that includes every endpoint module
-│   │   └── endpoints/
-│   │       └── data_packages.py    # GET /api/v1/datapackages
+│   ├── main.py                     # FastAPI app; mounts the v1 API, maps Databricks errors to 502
+│   ├── api/
+│   │   ├── deps.py                 # Depends() providers: shared repository, services
+│   │   └── v1/
+│   │       ├── routes.py           # v1 router that includes every endpoint module
+│   │       └── endpoints/
+│   │           └── data_packages.py  # GET /api/v1/datapackages (HTTP layer only)
 │   └── core/
 │       ├── config.py               # settings loaded from .env and .env.<APP_ENV>
-│       ├── databricks.py           # Databricks SDK client and SQL execution helpers
-│       └── models/
-│           └── DataPackage.py      # response model (columns + rows)
+│       ├── repo/
+│       │   └── databricks.py       # data access: Databricks client, runs SQL, maps results
+│       ├── schemas/
+│       │   └── query_result.py     # Pydantic response model (columns + rows)
+│       └── services/
+│           └── data_package_service.py  # business logic and the SQL each use case runs
+├── tests/                          # pytest: API tests (fakes) and repository unit tests
 ├── sql/
 │   ├── revenue_metrics.yaml        # metric view definition (YAML)
 │   └── setup.sql                   # placeholder for the table setup script

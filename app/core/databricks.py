@@ -10,4 +10,4 @@ def execute_sql(sql: str, schema_name = settings.DATABRICKS_SCHEMA_NAME, catalog
     if not http_path:
         raise ValueError("DATABRICKS_HTTP_PATH is not set")
     warehouseId = http_path.split('/')[-1]
-    return workspace.statement_execution.execute_statement(warehouse_id = warehouseId, catalog=catalog_name , schema=schema_name, statement=sql, wait_timeout="60s")
+    return workspace.statement_execution.execute_statement(warehouse_id = warehouseId, catalog=catalog_name , schema=schema_name, statement=sql, wait_timeout="50s")

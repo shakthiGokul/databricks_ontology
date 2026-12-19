@@ -9,4 +9,4 @@ router = APIRouter()
 def get_data_packages():
     FETCH_DATA_PACKAGE_QUERY = """ SELECT * FROM data_packages
     """
-    print(execute_sql(FETCH_DATA_PACKAGE_QUERY))
+    pass

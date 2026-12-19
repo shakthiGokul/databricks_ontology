@@ -1,9 +1,6 @@
 
 from pydantic import BaseModel
 
-class DataPackageModel(BaseModel):
-    datapackage_id:str
-    datapackage_name:str
-    description:str
-    datapackage_type:str
-    sql_logic:str
+class QueryDataPackageModel(BaseModel):
+    columns: list[str]
+    rows: list[list[str | None]]
